@@ -1,17 +1,70 @@
-name: 24/7 Availability Cron Ping
+name: 24/7 Availability Check
 
 on:
   schedule:
-    # Runs every 5 minutes, 24/7
+    # Every 5 minutes (GitHub may delay scheduled runs at busy times)
     - cron: '*/5 * * * *'
   workflow_dispatch:
 
+permissions:
+  contents: write   # fallback commits availability.json / opened.json
+  actions: write    # fallback re-deploys GitHub Pages
+
+concurrency:
+  group: availability-check
+  cancel-in-progress: false
+
 jobs:
-  ping:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
-      - name: Ping Rembayung Availability API
+      # 1) Normal path: ask the Cloud Run server to scan. It waits until the scan
+      #    is done, then saves the data to this repo itself.
+      #    Set the server URL in: Settings > Secrets and variables > Actions >
+      #    Variables > CRON_URL (the PUBLIC published URL ending in /api/cron).
+      - name: Ping Cloud Run server
+        id: ping
+        continue-on-error: true
+        env:
+          CRON_URL: ${{ vars.CRON_URL }}
         run: |
-          echo "Pinging Rembayung availability service..."
-          curl -s -S -f --max-time 60 "https://ais-pre-4cwmihngmn3gphtkquwhmg-1556367868.asia-southeast1.run.app/api/cron" || echo "Ping dispatched"
+          if [ -z "$CRON_URL" ]; then
+            echo "::warning::CRON_URL variable is not set; running the check in GitHub Actions instead."
+            exit 1
+          fi
+          code=$(curl -sS -o resp.json -w '%{http_code}' --max-time 240 "$CRON_URL" || echo 000)
+          echo "HTTP $code"; head -c 600 resp.json 2>/dev/null; echo
+          if [ "$code" != "200" ]; then
+            echo "::warning::Cloud Run ping failed (HTTP $code); running the check in GitHub Actions instead."
+            exit 1
+          fi
+
+      # 2) Fallback: if the server can't be reached, scan here and commit the data.
+      - uses: actions/checkout@v4
+        if: steps.ping.outcome == 'failure'
+      - uses: actions/setup-node@v4
+        if: steps.ping.outcome == 'failure'
+        with:
+          node-version: 20
+      - name: Scan Grab Dine Out (fallback)
+        if: steps.ping.outcome == 'failure'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node fetcher.js
+      - name: Commit data (fallback)
+        if: steps.ping.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add availability.json opened.json
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "data $(TZ=Asia/Kuala_Lumpur date '+%F %T') MYT (actions) [skip netlify]"
+          git pull --rebase -X theirs origin main || true
+          git push
+          # Pushes made with the Actions token don't trigger other workflows, so
+          # start the Pages deploy explicitly.
+          gh workflow run pages.yml --ref main

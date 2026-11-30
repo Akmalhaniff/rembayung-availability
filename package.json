@@ -2,7 +2,7 @@
   "name": "rembayung-availability",
   "version": "1.0.0",
   "type": "module",
-  "description": "Live dine-in and takeaway table availability monitor for Rembayung (UMAI)",
+  "description": "Live dine-in and takeaway availability for Rembayung (Grab Dine Out)",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",

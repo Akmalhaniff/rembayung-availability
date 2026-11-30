@@ -8,8 +8,8 @@ const __dirname = path.dirname(__filename);
 
 const CONFIG = {
   days: 14,
-  partySize: 3,
-  minPartySize: 3,
+  partySize: 4,
+  minPartySize: 4,
   maxPartySize: 8,
   outFile: path.join(__dirname, 'availability.json'),
   openedFile: path.join(__dirname, 'opened.json'),
@@ -73,10 +73,18 @@ function signChopeParams(params) {
   return clean;
 }
 
-async function resolveChopeRid() {
+let pendingChopeRid = null;
+
+// Shares one in-flight lookup between concurrent callers.
+function resolveChopeRid() {
   if (cachedChopeRid && Date.now() < cachedChopeRidExpiry) {
-    return cachedChopeRid;
+    return Promise.resolve(cachedChopeRid);
   }
+  pendingChopeRid ||= lookupChopeRid().finally(() => { pendingChopeRid = null; });
+  return pendingChopeRid;
+}
+
+async function lookupChopeRid() {
   try {
     const res = await fetch(CONFIG.grabRestaurantUrl, {
       headers: {
@@ -169,7 +177,24 @@ async function fetchCalendarInfo(startDate, endDate, partySize) {
   }
 }
 
+// Which section (Dine In / Take Away) a time slot belongs to rarely changes, so
+// remember it for a while instead of asking Chope again on every 5-minute run.
+const SECTION_CACHE_TTL_MS = 60 * 60 * 1000;
+const sectionCache = new Map(); // `${date} ${hhmm} ${party}` -> { value, expires }
+
 async function classifySlotSections(dateStr, hhmm, partySize) {
+  const key = `${dateStr} ${hhmm} ${partySize}`;
+  const hit = sectionCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.value;
+  const value = await classifySlotSectionsUncached(dateStr, hhmm, partySize);
+  sectionCache.set(key, { value, expires: Date.now() + SECTION_CACHE_TTL_MS });
+  if (sectionCache.size > 5000) {
+    for (const [k, v] of sectionCache) if (v.expires <= Date.now()) sectionCache.delete(k);
+  }
+  return value;
+}
+
+async function classifySlotSectionsUncached(dateStr, hhmm, partySize) {
   const res = await callChopeApi('/availability/getsection', {
     adults: partySize,
     children: 0,
@@ -244,24 +269,17 @@ async function fetchDateSlots(dateStr, partySize) {
   const dineIn = [];
   const takeaway = [];
 
-  await Promise.all(uniqueTimes.map(async hhmm => {
+  for (const hhmm of uniqueTimes) {
     try {
       const cls = await classifySlotSections(dateStr, hhmm, partySize);
       if (cls.dineIn) dineIn.push(hhmm);
       if (cls.takeaway) takeaway.push(hhmm);
     } catch (err) {
-      console.warn(`[Grab/Chope] section check failed for ${dateStr} ${hhmm}: ${err.message}`);
+      console.warn(`[Grab/Chope] section check failed for ${dateStr} ${hhmm} (${partySize} pax): ${err.message}`);
     }
-  }));
+  }
 
-  dineIn.sort();
-  takeaway.sort();
-
-  return {
-    dineIn,
-    takeaway,
-    message: ''
-  };
+  return { dineIn: dineIn.sort(), takeaway: takeaway.sort(), message: '' };
 }
 
 async function sendTelegramAlert(token, chatId, message) {
@@ -282,11 +300,39 @@ async function sendTelegramAlert(token, chatId, message) {
   }
 }
 
+// Runs `fn` over `items` with at most `limit` in flight.
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i], i);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+const union = lists => [...new Set(lists.flat())].sort();
+
+// Dine-in date+party pairs that were open in a previous availability.json
+// (understands both the per-party format and the old single-party one).
+function previousDineInKeys(prevJson) {
+  const keys = new Set();
+  for (const d of prevJson?.dates || []) {
+    if (d.parties) {
+      for (const [p, v] of Object.entries(d.parties)) if (v?.dineIn?.length) keys.add(`${d.date}|${p}`);
+    } else if (d.available && prevJson.partySize) {
+      keys.add(`${d.date}|${prevJson.partySize}`);
+    }
+  }
+  return keys;
+}
+
 export async function runFetcherJob(options = {}) {
-  const rawParty = parseInt(options.partySize ?? CONFIG.partySize, 10);
-  const partySize = Number.isFinite(rawParty)
-    ? Math.min(CONFIG.maxPartySize, Math.max(CONFIG.minPartySize, rawParty))
-    : CONFIG.partySize;
+  const partySizes = [];
+  for (let p = CONFIG.minPartySize; p <= CONFIG.maxPartySize; p++) partySizes.push(p);
   const rawDays = parseInt(options.days ?? CONFIG.days, 10);
   const days = Number.isFinite(rawDays) ? Math.min(21, Math.max(1, rawDays)) : CONFIG.days;
 
@@ -294,27 +340,20 @@ export async function runFetcherJob(options = {}) {
   const telegramChatId = options.telegramChatId || process.env.TELEGRAM_CHAT_ID || '';
 
   const mytNow = getMytNow();
-  console.log(`\n--- [Fetcher] Starting Grab Dine Out availability check for party of ${partySize} (${days} days) at ${mytNow.formatted} ---`);
+  console.log(`\n--- [Fetcher] Grab Dine Out check for ${partySizes[0]}-${partySizes[partySizes.length - 1]} pax (${days} days) at ${mytNow.formatted} ---`);
 
-  // Read previous availability to detect newly opened dates
-  const prevAvail = {};
+  // Previous run, to detect newly opened dine-in slots
+  let prevJson = null;
   try {
-    const prevContent = await fs.readFile(CONFIG.outFile, 'utf8');
-    const prevJson = JSON.parse(prevContent.replace(/^\uFEFF/, ''));
-    if (Array.isArray(prevJson.dates) && prevJson.partySize === partySize) {
-      for (const d of prevJson.dates) {
-        prevAvail[d.date] = !!d.available;
-      }
-    }
+    prevJson = JSON.parse((await fs.readFile(CONFIG.outFile, 'utf8')).replace(/^﻿/, ''));
   } catch (err) {
-    console.log('[Fetcher] No previous availability file or failed to read:', err.message);
+    console.log('[Fetcher] No previous availability file:', err.message);
   }
+  const prevKeys = previousDineInKeys(prevJson);
 
-  // Read opened.json tracking
   let openedData = { dineIn: {}, takeaway: {} };
   try {
-    const opContent = await fs.readFile(CONFIG.openedFile, 'utf8');
-    openedData = JSON.parse(opContent.replace(/^\uFEFF/, ''));
+    openedData = JSON.parse((await fs.readFile(CONFIG.openedFile, 'utf8')).replace(/^﻿/, ''));
     if (!openedData.dineIn) openedData.dineIn = {};
     if (!openedData.takeaway) openedData.takeaway = {};
   } catch {
@@ -324,183 +363,173 @@ export async function runFetcherJob(options = {}) {
   const dateList = [];
   for (let i = 0; i < days; i++) {
     const d = new Date(Date.now() + 8 * 3600 * 1000 + i * 86400 * 1000);
-    dateList.push({
-      dateStr: d.toISOString().slice(0, 10),
-      day: DAY_NAMES[d.getUTCDay()]
-    });
+    dateList.push({ dateStr: d.toISOString().slice(0, 10), day: DAY_NAMES[d.getUTCDay()] });
   }
 
-  // Fetch calendar overview once for notes & booking window metadata
-  const calendarMap = await fetchCalendarInfo(
-    dateList[0].dateStr,
-    dateList[dateList.length - 1].dateStr,
-    partySize
-  );
+  // One calendar call per party size tells us which dates are worth checking.
+  const calendars = new Map();
+  await mapLimit(partySizes, 3, async p => {
+    calendars.set(p, await fetchCalendarInfo(dateList[0].dateStr, dateList[dateList.length - 1].dateStr, p));
+  });
 
-  let serverError = false;
-  let serverErrorMessage = '';
-  let errorCount = 0;
-
-  const resultsMap = new Map();
-  const CHUNK_SIZE = 4;
-  for (let c = 0; c < dateList.length; c += CHUNK_SIZE) {
-    const chunk = dateList.slice(c, c + CHUNK_SIZE);
-    await Promise.all(chunk.map(async ({ dateStr, day }) => {
-      try {
-        const calInfo = calendarMap.get(dateStr);
-        const { dineIn, takeaway } = await fetchDateSlots(dateStr, partySize);
-        const isAvailable = dineIn.length > 0;
-        const isTakeaway = takeaway.length > 0;
-
-        if (isAvailable && !openedData.dineIn[dateStr]) {
-          openedData.dineIn[dateStr] = mytNow.iso;
-        }
-        if (isTakeaway && !openedData.takeaway[dateStr]) {
-          openedData.takeaway[dateStr] = mytNow.iso;
-        }
-
-        let note = '';
-        if (!isAvailable) {
-          if (calInfo?.note && /within \d+ days/i.test(calInfo.note)) {
-            note = calInfo.note;
-          } else if (calInfo?.status === 'full' && calInfo?.note) {
-            note = calInfo.note;
-          } else {
-            note = 'no dine-in yet';
-          }
-        }
-
-        resultsMap.set(dateStr, {
-          date: dateStr,
-          day,
-          available: isAvailable,
-          times: dineIn,
-          name: '',
-          takeaway: isTakeaway,
-          takeawayTimes: takeaway,
-          takeawayName: '',
-          calendarStatus: calInfo?.status || null,
-          note,
-          dineInOpenedAt: isAvailable ? openedData.dineIn[dateStr] || null : null,
-          takeawayOpenedAt: isTakeaway ? openedData.takeaway[dateStr] || null : null
-        });
-
-        const diInfo = isAvailable ? `${dineIn.length} dine-in (${dineIn.join(', ')})` : 'no dine-in';
-        const taInfo = isTakeaway ? `${takeaway.length} takeaway (${takeaway.join(', ')})` : 'no takeaway';
-        console.log(`  ${dateStr} (${day}): ${diInfo} | ${taInfo}`);
-      } catch (err) {
-        errorCount++;
-        console.warn(`  ${dateStr} (${day}): error (${err.message})`);
-        resultsMap.set(dateStr, {
-          date: dateStr,
-          day,
-          available: false,
-          times: [],
-          name: '',
-          takeaway: false,
-          takeawayTimes: [],
-          takeawayName: '',
-          note: 'error',
-          dineInOpenedAt: null,
-          takeawayOpenedAt: null
-        });
-      }
-    }));
-    if (c + CHUNK_SIZE < dateList.length) await sleep(120);
+  // Slots for every (date, party size) the calendar doesn't already rule out.
+  const tasks = [];
+  for (const { dateStr } of dateList) {
+    for (const p of partySizes) tasks.push({ dateStr, p });
   }
+  const cells = new Map(); // `${date}|${p}` -> { dineIn, takeaway, note, error }
+  await mapLimit(tasks, 4, async ({ dateStr, p }) => {
+    const cal = calendars.get(p)?.get(dateStr);
+    if (cal && cal.status !== 'open') {
+      cells.set(`${dateStr}|${p}`, { dineIn: [], takeaway: [], note: cal.note || cal.status, error: false });
+      return;
+    }
+    try {
+      const r = await fetchDateSlots(dateStr, p);
+      cells.set(`${dateStr}|${p}`, { dineIn: r.dineIn, takeaway: r.takeaway, note: r.message ? 'fully booked' : '', error: false });
+    } catch (err) {
+      console.warn(`  ${dateStr} (${p} pax): error (${err.message})`);
+      cells.set(`${dateStr}|${p}`, { dineIn: [], takeaway: [], note: 'error', error: true });
+    }
+  });
 
   const results = [];
-  for (const { dateStr } of dateList) {
-    if (resultsMap.has(dateStr)) {
-      results.push(resultsMap.get(dateStr));
+  let errorDates = 0;
+  for (const { dateStr, day } of dateList) {
+    const parties = {};
+    let allError = true;
+    for (const p of partySizes) {
+      const c = cells.get(`${dateStr}|${p}`);
+      if (!c.error) allError = false;
+      parties[p] = { dineIn: c.dineIn, takeaway: c.takeaway, note: c.note };
     }
+    if (allError) errorDates++;
+
+    const dineInParties = partySizes.filter(p => parties[p].dineIn.length > 0);
+    const takeawayParties = partySizes.filter(p => parties[p].takeaway.length > 0);
+    const times = union(dineInParties.map(p => parties[p].dineIn));
+    const takeawayTimes = union(takeawayParties.map(p => parties[p].takeaway));
+    const isAvailable = times.length > 0;
+    const isTakeaway = takeawayTimes.length > 0;
+
+    if (isAvailable && !openedData.dineIn[dateStr]) openedData.dineIn[dateStr] = mytNow.iso;
+    if (isTakeaway && !openedData.takeaway[dateStr]) openedData.takeaway[dateStr] = mytNow.iso;
+
+    // A note for closed days: prefer the restaurant's own calendar wording.
+    let note = '';
+    if (allError) note = 'error';
+    else if (!isAvailable) {
+      const notes = partySizes.map(p => parties[p].note).filter(n => n && n !== 'error');
+      note = notes.find(n => n !== 'fully booked' && n !== 'open') || notes[0] || 'no dine-in yet';
+    }
+    const calStatuses = partySizes.map(p => calendars.get(p)?.get(dateStr)?.status).filter(Boolean);
+
+    results.push({
+      date: dateStr,
+      day,
+      available: isAvailable,
+      times,
+      dineInParties,
+      takeaway: isTakeaway,
+      takeawayTimes,
+      takeawayParties,
+      parties,
+      calendarStatus: calStatuses.includes('open') ? 'open' : (calStatuses[0] || null),
+      note,
+      dineInOpenedAt: isAvailable ? openedData.dineIn[dateStr] || null : null,
+      takeawayOpenedAt: isTakeaway ? openedData.takeaway[dateStr] || null : null
+    });
+
+    const fmt = (ps, key) => ps.map(p => `${p}pax[${parties[p][key].join(',')}]`).join(' ');
+    console.log(`  ${dateStr} (${day}): dine-in ${dineInParties.length ? fmt(dineInParties, 'dineIn') : '-'} | takeaway ${takeawayParties.length ? fmt(takeawayParties, 'takeaway') : '-'}${note ? ` (${note})` : ''}`);
   }
 
-  if (results.length > 0 && errorCount === results.length) {
-    serverError = true;
-    serverErrorMessage = 'Unable to reach Grab Dine Out / Chope availability servers. Will retry automatically.';
-  }
+  const serverError = results.length > 0 && errorDates === results.length;
+  const serverErrorMessage = serverError ? 'Unable to reach Grab Dine Out / Chope availability servers. Will retry automatically.' : '';
 
-  // Furthest bookable date (either has open slots OR calendar reports open within booking window)
   let furthest = null;
   for (const r of results) {
-    if ((r.available || r.takeaway || r.calendarStatus === 'open') && (!furthest || r.date > furthest)) {
-      furthest = r.date;
-    }
+    if ((r.available || r.takeaway) && (!furthest || r.date > furthest)) furthest = r.date;
   }
+  const windowDays = furthest
+    ? Math.round((new Date(furthest).getTime() - new Date(mytNow.dateStr).getTime()) / 86400000)
+    : null;
 
-  let windowDays = null;
-  if (furthest) {
-    const todayEpoch = new Date(mytNow.dateStr).getTime();
-    const furthestEpoch = new Date(furthest).getTime();
-    windowDays = Math.round((furthestEpoch - todayEpoch) / (86400 * 1000));
-  }
-
-  // Detect newly opened dine-in dates and alert via Telegram
-  const newlyOpened = results.filter(r => r.available && prevAvail[r.date] !== true);
-  if (newlyOpened.length > 0) {
-    console.log(`*** ${newlyOpened.length} NEWLY-OPEN dine-in date(s) detected on Grab! ***`);
-    for (const d of newlyOpened) {
+  // Telegram: one message per date that has a dine-in party size that wasn't open last run.
+  // Skipped when there is no previous data (first run) so it doesn't alert on everything.
+  let newlyOpenedCount = 0;
+  if (!serverError && prevJson) {
+    for (const r of results) {
+      const fresh = r.dineInParties.filter(p => !prevKeys.has(`${r.date}|${p}`));
+      if (fresh.length === 0) continue;
+      newlyOpenedCount++;
       const msg = [
-        `Rembayung DINE-IN OPEN (Grab Dine Out)!`,
-        `Date: ${d.date} (${d.day})`,
-        `Party: ${partySize} pax`,
-        `Times: ${d.times.join(', ')}`,
-        `Book via Grab Dine Out: ${CONFIG.grabRestaurantUrl}`
+        'Rembayung DINE-IN OPEN (Grab Dine Out)!',
+        `Date: ${r.date} (${r.day})`,
+        ...fresh.map(p => `${p} pax: ${r.parties[p].dineIn.join(', ')}`),
+        'Book: Grab app > Dine Out > Book a Table > Rembayung - Kampung Baru',
+        CONFIG.grabRestaurantUrl
       ].join('\n');
       console.log(msg);
-      if (telegramToken && telegramChatId) {
-        await sendTelegramAlert(telegramToken, telegramChatId, msg);
-      }
+      await sendTelegramAlert(telegramToken, telegramChatId, msg);
     }
   }
 
-  try {
+  // Don't overwrite good data with an all-error run; just flag the error.
+  if (serverError && prevJson) {
+    prevJson.serverError = true;
+    prevJson.serverErrorMessage = serverErrorMessage;
+    prevJson.serverErrorAt = mytNow.formatted;
+    await fs.writeFile(CONFIG.outFile, JSON.stringify(prevJson, null, 2), 'utf8');
+  } else {
     await fs.writeFile(CONFIG.openedFile, JSON.stringify(openedData, null, 2), 'utf8');
-  } catch (err) {
-    console.error('[Fetcher] Failed to write opened.json:', err);
+    const outputData = {
+      lastUpdated: mytNow.formatted,
+      provider: 'Grab Dine Out',
+      partySizes,
+      minPartySize: CONFIG.minPartySize,
+      maxPartySize: CONFIG.maxPartySize,
+      note: 'Live availability via Grab Dine Out (Chope) for every party size. Dine-in and takeaway are shown separately.',
+      bookingPage: CONFIG.grabRestaurantUrl,
+      appDeepLink: CONFIG.grabDeepLink,
+      furthestBookable: furthest,
+      bookingWindowDays: windowDays,
+      queueActive: false,
+      queueWaitMins: 0,
+      queueMessage: '',
+      queueDetectedAt: null,
+      serverError,
+      serverErrorMessage,
+      serverErrorAt: serverError ? mytNow.formatted : null,
+      dates: results
+    };
+    await fs.writeFile(CONFIG.outFile, JSON.stringify(outputData, null, 2), 'utf8');
   }
-
-  const outputData = {
-    lastUpdated: mytNow.formatted,
-    provider: 'Grab Dine Out',
-    partySize,
-    minPartySize: CONFIG.minPartySize,
-    maxPartySize: CONFIG.maxPartySize,
-    note: 'Live availability via Grab Dine Out (Chope). Dine-in and takeaway are shown separately.',
-    bookingPage: CONFIG.grabRestaurantUrl,
-    appDeepLink: CONFIG.grabDeepLink,
-    furthestBookable: furthest,
-    bookingWindowDays: windowDays,
-    queueActive: false,
-    queueWaitMins: 0,
-    queueMessage: '',
-    queueDetectedAt: null,
-    serverError,
-    serverErrorMessage,
-    serverErrorAt: serverError ? mytNow.formatted : null,
-    dates: results
-  };
-
-  await fs.writeFile(CONFIG.outFile, JSON.stringify(outputData, null, 2), 'utf8');
-  console.log(`--- [Fetcher] Finished Grab check. Wrote ${results.length} dates to ${CONFIG.outFile} ---\n`);
-
-  const openCount = results.filter(r => r.available).length;
-  const takeawayCount = results.filter(r => r.takeaway).length;
-  const errorDateCount = results.filter(r => r.note === 'error').length;
+  console.log(`--- [Fetcher] Done. ${results.length} dates x ${partySizes.length} party sizes -> ${CONFIG.outFile} ---\n`);
 
   return {
     success: !serverError,
     provider: 'Grab Dine Out',
     lastUpdated: mytNow.formatted,
-    partySize,
+    partySizes,
     totalDates: results.length,
-    dineInOpenCount: openCount,
-    takeawayOpenCount: takeawayCount,
-    errorDateCount,
+    dineInOpenCount: results.filter(r => r.available).length,
+    takeawayOpenCount: results.filter(r => r.takeaway).length,
+    errorDateCount: errorDates,
     serverError,
     serverErrorMessage,
     furthestBookable: furthest,
-    newlyOpenedCount: newlyOpened.length
+    newlyOpenedCount
   };
+}
+
+// Allow `node fetcher.js` (used by the GitHub Actions fallback).
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  runFetcherJob().then(r => {
+    console.log(JSON.stringify(r));
+    if (r.serverError) process.exitCode = 1;
+  }).catch(err => {
+    console.error(err);
+    process.exitCode = 1;
+  });
 }

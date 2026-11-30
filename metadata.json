@@ -1,6 +1,6 @@
 {
   "name": "Rembayung Dine-In Availability",
-  "description": "Live dine-in and takeaway table availability monitor for Rembayung (UMAI).",
+  "description": "Live dine-in and takeaway availability for Rembayung (Grab Dine Out), every party size 4-8.",
   "permissions": [],
   "capabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
