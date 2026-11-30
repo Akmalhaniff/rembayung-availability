@@ -1,0 +1,8 @@
+{
+  "name": "Rembayung Dine-In Availability",
+  "description": "Live dine-in and takeaway table availability monitor for Rembayung (UMAI).",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

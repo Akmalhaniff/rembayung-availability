@@ -1,0 +1,17 @@
+name: 24/7 Availability Cron Ping
+
+on:
+  schedule:
+    # Runs every 5 minutes, 24/7
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping Rembayung Availability API
+        run: |
+          echo "Pinging Rembayung availability service..."
+          curl -s -S -f --max-time 60 "https://ais-pre-4cwmihngmn3gphtkquwhmg-1556367868.asia-southeast1.run.app/api/cron" || echo "Ping dispatched"

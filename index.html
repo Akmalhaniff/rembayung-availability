@@ -4,19 +4,194 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Rembayung Dine-In Availability</title>
+<meta name="description" content="Live dine-in and takeaway table availability monitor for Rembayung (Grab Dine Out)." />
+<meta property="og:title" content="Rembayung Dine-In Availability" />
+<meta property="og:description" content="Live dine-in and takeaway table availability monitor for Rembayung (Grab Dine Out)." />
 <style>
-  :root { --bg:#0f1115; --card:#1a1d24; --ok:#2ecc71; --muted:#8b93a1; --txt:#e8eaed; --accent:#e67e22; }
+  :root { --bg:#0f1115; --card:#1a1d24; --card-inner:#13151b; --ok:#2ecc71; --muted:#8b93a1; --txt:#e8eaed; --accent:#e67e22; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
          background:var(--bg); color:var(--txt); line-height:1.5; }
-  header { padding:20px 16px 8px; text-align:center; }
-  h1 { margin:0 0 4px; font-size:1.5rem; }
+  header { padding:24px 16px 12px; text-align:center; }
+  h1 { margin:0 0 4px; font-size:1.5rem; letter-spacing:-0.02em; }
   .sub { color:var(--muted); font-size:.85rem; }
-  main { max-width:720px; margin:0 auto; padding:12px 16px 40px; }
+  main { max-width:720px; margin:0 auto; padding:8px 16px 40px; }
+
+  /* Server background job control banner */
+  .control-panel {
+    background:var(--card); border:1px solid rgba(255,255,255,0.08);
+    border-radius:14px; padding:14px 16px; margin:0 0 18px;
+    box-shadow:0 2px 6px rgba(0,0,0,.35);
+  }
+  .panel-header {
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;
+    margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.06);
+  }
+  .status-tag { display:inline-flex; align-items:center; gap:6px; font-size:.82rem; font-weight:600; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--ok); display:inline-block; }
+  .dot.pulse { box-shadow:0 0 0 0 rgba(46,204,113,0.7); animation:pulse-green 2s infinite; }
+  .dot.busy { background:#f1c40f; box-shadow:0 0 0 0 rgba(241,196,15,0.7); animation:pulse-yellow 1.2s infinite; }
+  .dot.err { background:#e74c3c; }
+  @keyframes pulse-green {
+    0% { transform:scale(0.95); box-shadow:0 0 0 0 rgba(46,204,113,0.7); }
+    70% { transform:scale(1); box-shadow:0 0 0 6px rgba(46,204,113,0); }
+    100% { transform:scale(0.95); box-shadow:0 0 0 0 rgba(46,204,113,0); }
+  }
+  @keyframes pulse-yellow {
+    0% { transform:scale(0.95); box-shadow:0 0 0 0 rgba(241,196,15,0.7); }
+    70% { transform:scale(1); box-shadow:0 0 0 6px rgba(241,196,15,0); }
+    100% { transform:scale(0.95); box-shadow:0 0 0 0 rgba(241,196,15,0); }
+  }
+  .header-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .countdown { color:var(--muted); font-size:.8rem; }
+  .btn-outline {
+    background:rgba(255,255,255,0.06); color:var(--txt); border:1px solid rgba(255,255,255,0.12);
+    border-radius:6px; padding:4px 9px; font-size:.78rem; cursor:pointer; font-weight:500;
+    transition:all .15s ease; display:inline-flex; align-items:center; gap:4px;
+  }
+  .btn-outline:hover { background:rgba(255,255,255,0.12); border-color:rgba(255,255,255,0.25); }
+  .btn-outline.active { background:rgba(46,204,113,.15); color:var(--ok); border-color:rgba(46,204,113,.35); }
+  .btn-outline.muted { color:var(--muted); opacity:.75; }
+
+  .panel-body { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+  .controls-group { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .control-label { font-size:.8rem; color:var(--muted); }
+  .select-box {
+    background:#12141a; color:var(--txt); border:1px solid rgba(255,255,255,0.15);
+    border-radius:8px; padding:6px 10px; font-size:.85rem; outline:none;
+  }
+  .btn-run {
+    background:var(--accent); color:#fff; border:none; border-radius:8px;
+    padding:8px 16px; font-size:.85rem; font-weight:600; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px; transition:all .15s ease;
+  }
+  .btn-run:hover:not(:disabled) { background:#d35400; transform:translateY(-1px); }
+  .btn-run:disabled { opacity:.6; cursor:not-allowed; }
+  .spinner {
+    width:12px; height:12px; border:2px solid #ffffff; border-top-color:transparent;
+    border-radius:50%; display:inline-block; animation:spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .toast {
+    margin-top:10px; font-size:.8rem; padding:8px 12px; border-radius:8px; display:none;
+  }
+  .toast.info { background:rgba(52,152,219,.15); color:#5dade2; border:1px solid rgba(52,152,219,.3); }
+  .toast.success { background:rgba(46,204,113,.15); color:var(--ok); border:1px solid rgba(46,204,113,.3); }
+
+  /* New Opening Alert Banner */
+  .opening-alert-banner {
+    display:none; background:linear-gradient(135deg, rgba(46,204,113,.2), rgba(230,126,34,.2));
+    border:1px solid rgba(46,204,113,.4); border-radius:12px; padding:12px 16px;
+    margin:0 0 16px; text-align:center; animation:banner-glow 2s infinite alternate;
+  }
+  @keyframes banner-glow {
+    0% { box-shadow:0 0 8px rgba(46,204,113,.2); }
+    100% { box-shadow:0 0 18px rgba(46,204,113,.5); }
+  }
+  .opening-alert-banner b { color:var(--ok); font-size:1.05rem; }
+  .opening-alert-banner .action-link {
+    display:inline-block; margin-top:6px; background:var(--accent); color:#fff;
+    padding:4px 12px; border-radius:6px; text-decoration:none; font-weight:600; font-size:.85rem;
+  }
+
+  /* 24/7 Settings Drawer */
+  .settings-drawer {
+    margin-top:14px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);
+    display:none; font-size:.85rem;
+  }
+  .drawer-title { font-weight:600; font-size:.9rem; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; }
+  .drawer-desc { color:var(--muted); font-size:.8rem; margin-bottom:12px; }
+  .url-box {
+    display:flex; gap:8px; align-items:center; background:var(--card-inner);
+    border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:6px 10px; margin-bottom:12px;
+  }
+  .url-text { font-family:monospace; font-size:.78rem; color:#5dade2; word-break:break-all; flex:1; }
+  .btn-copy {
+    background:rgba(255,255,255,0.08); color:var(--txt); border:1px solid rgba(255,255,255,0.15);
+    padding:4px 8px; border-radius:6px; font-size:.75rem; cursor:pointer; white-space:nowrap;
+  }
+  .btn-copy:hover { background:rgba(255,255,255,0.15); }
+  .steps-list { margin:0 0 14px 18px; padding:0; color:var(--muted); font-size:.8rem; line-height:1.6; }
+  .steps-list b { color:var(--txt); }
+  .tg-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+  @media(max-width:540px) { .tg-grid { grid-template-columns:1fr; } }
+  .text-input {
+    background:#12141a; color:var(--txt); border:1px solid rgba(255,255,255,0.15);
+    border-radius:6px; padding:6px 10px; font-size:.82rem; outline:none; width:100%;
+  }
+
+  /* Debug Logs Panel */
+  .debug-panel {
+    background:var(--card); border:1px solid rgba(255,255,255,0.08);
+    border-radius:14px; padding:14px 16px; margin:0 0 18px;
+    box-shadow:0 2px 6px rgba(0,0,0,.35);
+  }
+  .debug-header {
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;
+    margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.06);
+  }
+  .debug-title-group { display:flex; flex-direction:column; gap:2px; }
+  .debug-title { font-weight:600; font-size:.9rem; display:flex; align-items:center; gap:6px; }
+  .debug-sub { font-size:.75rem; color:var(--muted); }
+  .debug-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .debug-list { display:flex; flex-direction:column; gap:8px; }
+  .debug-item {
+    background:var(--card-inner); border:1px solid rgba(255,255,255,0.07);
+    border-left:3px solid var(--muted); border-radius:9px; padding:10px 12px;
+    font-size:.8rem;
+  }
+  .debug-item.success { border-left-color:var(--ok); }
+  .debug-item.error { border-left-color:#e74c3c; background:rgba(231,76,60,0.06); }
+  .debug-item.running { border-left-color:#f1c40f; }
+  .debug-item.skipped { border-left-color:#5dade2; }
+  .debug-row-top {
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;
+    margin-bottom:4px;
+  }
+  .debug-badges { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .log-tag {
+    font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+    font-size:.7rem; font-weight:700; padding:2px 6px; border-radius:4px;
+    letter-spacing:.02em; text-transform:uppercase;
+  }
+  .log-tag.ok { background:rgba(46,204,113,.15); color:var(--ok); }
+  .log-tag.err { background:rgba(231,76,60,.18); color:#ff6b6b; }
+  .log-tag.run { background:rgba(241,196,15,.16); color:#f1c40f; }
+  .log-tag.skip { background:rgba(93,173,226,.16); color:#5dade2; }
+  .log-tag.http { background:rgba(255,255,255,.08); color:var(--txt); }
+  .log-tag.http-err { background:rgba(231,76,60,.25); color:#ff8787; }
+  .log-source { font-weight:600; color:var(--txt); font-size:.78rem; }
+  .log-meta { font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; font-size:.72rem; color:var(--muted); }
+  .log-summary { color:var(--txt); font-size:.8rem; margin-top:2px; }
+  .log-req {
+    font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+    font-size:.72rem; color:var(--muted); margin-top:4px; word-break:break-all;
+  }
+  .log-error-box {
+    margin-top:6px; padding:6px 8px; border-radius:6px;
+    background:rgba(231,76,60,.12); border:1px solid rgba(231,76,60,.28);
+    color:#ff8787; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+    font-size:.74rem; word-break:break-word;
+  }
+  .debug-empty {
+    text-align:center; color:var(--muted); font-size:.8rem; padding:14px 8px;
+    background:var(--card-inner); border-radius:8px; border:1px dashed rgba(255,255,255,0.1);
+  }
+  .debug-hint {
+    margin-top:10px; padding:9px 11px; border-radius:8px;
+    background:rgba(93,173,226,.08); border:1px solid rgba(93,173,226,.22);
+    color:#a9cce3; font-size:.76rem; line-height:1.45;
+  }
+  .debug-hint.warn {
+    background:rgba(241,196,15,.08); border-color:rgba(241,196,15,.25); color:#f7dc6f;
+  }
+  .debug-hint b { color:var(--txt); }
+  .btn-outline.has-err { border-color:rgba(231,76,60,.55); color:#ff8787; background:rgba(231,76,60,.12); }
+
   .summary { text-align:center; margin:14px 0 20px; font-size:1.05rem; }
   .summary b { color:var(--ok); }
   .card { background:var(--card); border-radius:14px; padding:14px 16px; margin:10px 0;
-          box-shadow:0 1px 3px rgba(0,0,0,.4); }
+          box-shadow:0 1px 3px rgba(0,0,0,.4); transition:background .15s; }
   .card.open { border-left:4px solid var(--ok); cursor:pointer; }
   .card.open:hover { background:#20242c; }
   .card.take { border-left:4px solid #5dade2; cursor:pointer; }
@@ -50,6 +225,144 @@
   <div class="sub" id="updated">Loading&hellip;</div>
 </header>
 <main>
+  <!-- Server Background Job Control Bar -->
+  <div class="control-panel">
+    <div class="panel-header">
+      <div class="status-tag">
+        <span class="dot pulse" id="statusDot"></span>
+        <span id="jobStatusText">Server Job: Active (Every 5m)</span>
+      </div>
+      <div class="header-actions">
+        <button id="btnSoundToggle" class="btn-outline active" onclick="toggleSoundAlerts()" title="Toggle gentle sound notification when new tables open">
+          <span id="soundIcon">🔔</span>
+          <span id="soundLabel">Sound: ON</span>
+        </button>
+        <button id="btnTestSound" class="btn-outline" onclick="testSoundAlert()" title="Preview the gentle chime">
+          <span>🎵 Test Chime</span>
+        </button>
+        <button id="btnDebugLogs" class="btn-outline active" onclick="toggleDebugLogs()" title="Show or hide the last 5 server execution logs">
+          <span id="debugLogsBtnLabel">🪵 Debug Logs</span>
+        </button>
+        <button class="btn-outline" onclick="toggleDrawer()">⚙️ 24/7 Setup</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="controls-group">
+        <label class="control-label" for="partySelect">Party (3&ndash;8):</label>
+        <select id="partySelect" class="select-box">
+          <option value="3" selected>3 People</option>
+          <option value="4">4 People</option>
+          <option value="5">5 People</option>
+          <option value="6">6 People</option>
+          <option value="7">7 People</option>
+          <option value="8">8 People</option>
+        </select>
+        <label class="control-label" for="daysSelect">Days:</label>
+        <select id="daysSelect" class="select-box">
+          <option value="7">7 Days</option>
+          <option value="14" selected>14 Days</option>
+          <option value="21">21 Days</option>
+        </select>
+        <button id="btnTakeawayFilter" type="button" class="btn-outline active" onclick="toggleTakeawayFilter()" title="Grab keeps Take Away open for 4/6/8 pax; hide takeaway noise by default to focus on Dine-In">
+          <span id="takeawayFilterLabel">🍽️ Dine-In Only</span>
+        </button>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="countdown" id="countdownText">Next check: calculating...</span>
+        <button id="btnRunJob" class="btn-run" onclick="triggerManualJob()">
+          <span id="btnIcon">⚡</span>
+          <span id="btnText">Run Check Now</span>
+        </button>
+      </div>
+    </div>
+    <div id="toastMessage" class="toast"></div>
+
+    <!-- 24/7 Automation & Telegram Configuration Drawer -->
+    <div id="settingsDrawer" class="settings-drawer">
+      <div class="drawer-title">
+        <span>🌐 24/7 Cloud Automation</span>
+        <span id="tgStatusBadge" style="font-size:.75rem; color:var(--ok);"></span>
+      </div>
+      <div class="drawer-desc">
+        To guarantee the server checks Grab Dine Out every 5 min 24/7 even when all browser tabs are closed, use this webhook URL:
+      </div>
+      <div class="url-box">
+        <span id="webhookUrlText" class="url-text">Loading webhook URL...</span>
+        <button class="btn-copy" onclick="copyWebhook()">Copy URL</button>
+      </div>
+      <ol class="steps-list">
+        <li>Go to <b>cron-job.org</b> (free, no credit card required) or <b>UptimeRobot</b>.</li>
+        <li>Create a new monitor, paste the webhook URL above, and set interval to <b>Every 5 minutes</b>.</li>
+        <li>The external service pings this URL every 5 min, keeping the job running and Telegram alerts firing 24/7!</li>
+      </ol>
+
+      <div class="drawer-title" style="margin-top:14px;">
+        <span>🔔 Desktop & Sound Notifications</span>
+      </div>
+      <div class="drawer-desc">
+        Enable browser notifications to see an alert on your desktop even when the browser is minimized:
+      </div>
+      <div style="margin-bottom:12px;">
+        <button id="btnBrowserNotify" class="btn-outline" onclick="requestBrowserNotifications()">
+          Enable Desktop System Notifications
+        </button>
+        <span id="browserNotifyStatus" style="font-size:.8rem; margin-left:8px; color:var(--muted);"></span>
+      </div>
+
+      <div class="drawer-title" style="margin-top:14px;">
+        <span>📱 Telegram Alert Notification</span>
+      </div>
+      <div class="drawer-desc">
+        Configure your Telegram Bot to receive instant messages whenever a dine-in date opens up:
+      </div>
+      <div class="tg-grid">
+        <input type="text" id="tgBotToken" class="text-input" placeholder="Telegram Bot Token (e.g. 123456:ABC...)" />
+        <input type="text" id="tgChatId" class="text-input" placeholder="Telegram Chat ID (e.g. 987654321)" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button class="btn-outline" style="background:var(--accent); color:#fff; border:none; padding:6px 12px;" onclick="testAndSaveTelegram()">
+          Send Test Alert & Save
+        </button>
+        <span id="tgTestResult" style="font-size:.8rem; color:var(--muted);"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Server Debug Logs Panel (Last 5 Executions) -->
+  <section id="debugLogsPanel" class="debug-panel" aria-label="Server Debug Logs">
+    <div class="debug-header">
+      <div class="debug-title-group">
+        <div class="debug-title">
+          <span>🪵 Server Debug Logs</span>
+          <span id="debugLogsCount" class="log-tag http">0 / 5</span>
+        </div>
+        <div id="lastCronPingInfo" class="debug-sub">Checking recent server runs and /api/cron pings&hellip;</div>
+      </div>
+      <div class="debug-actions">
+        <button id="btnTestCron" class="btn-outline" onclick="testCronEndpoint()" title="Send a live GET /api/cron request and inspect the HTTP status">
+          <span>🧪 Test /api/cron</span>
+        </button>
+        <button class="btn-outline" onclick="loadDebugLogs()" title="Reload the last 5 server execution logs">
+          <span>↻ Refresh</span>
+        </button>
+        <button class="btn-outline" onclick="clearDebugLogs()" title="Clear stored execution logs">
+          <span>Clear</span>
+        </button>
+      </div>
+    </div>
+    <div id="debugLogsList" class="debug-list">
+      <div class="debug-empty">Loading server execution logs&hellip;</div>
+    </div>
+    <div id="debugCronHint" class="debug-hint" style="display:none;"></div>
+  </section>
+
+  <!-- Dynamic New Opening Alert Banner -->
+  <div id="newOpeningBanner" class="opening-alert-banner">
+    <div id="newOpeningText">🎉 <b>NEW DINE-IN TABLE OPEN!</b></div>
+    <div id="newOpeningDates" style="margin:4px 0 8px; font-size:.9rem;"></div>
+    <a id="newOpeningBookLink" class="action-link" href="#" target="_blank" rel="noopener noreferrer">Book on Grab Dine Out &rarr;</a>
+  </div>
+
   <div id="queue" class="queue" style="display:none;"></div>
   <div class="summary" id="summary"></div>
   <div class="horizon" id="horizon"></div>
@@ -57,21 +370,395 @@
   <div class="empty" id="empty" style="display:none;">No dine-in slots open right now. Check back soon.</div>
 </main>
 <footer>
-  Auto-refreshes every minute &middot; data is refreshed every 5 min (MYT).<br/>
-  Dine-in and takeaway are shown separately &mdash; orange = dine-in, blue = takeaway.<br/>
-  All times are Malaysia Time (MYT, UTC+8).
+  Live availability synced from <b>Grab Dine Out</b> every 5 minutes (MYT) &middot; 3&ndash;8 pax.<br/>
+  Takeaway-only slots (always open on Grab for 4/6/8 pax) are filtered out by default so alerts and cards focus on Dine-In.<br/>
+  Complete your booking inside the Grab app (Dine Out &rarr; Book A Table &rarr; Rembayung). All times are MYT (UTC+8).
 </footer>
 
 <script>
-const REFRESH_MS = 60000;
+const REFRESH_MS = 30000;
+let nextRunTimestamp = null;
+let isJobRunning = false;
+let audioCtx = null;
+let soundEnabled = (localStorage.getItem('rembayung_sound_alert') !== 'false');
+let showTakeaway = (localStorage.getItem('rembayung_show_takeaway') === 'true');
+let lastRenderedData = null;
+let knownAvailableDates = null; // Baseline tracking for newly opened dates
+let titleFlashInterval = null;
+const ORIGINAL_TITLE = 'Rembayung Dine-In Availability';
 
-// Same-origin first (fresh right after Pages deploys), raw as fallback.
-// Cache-buster defeats CDN/browser staleness.
-const BUST = '?t=' + Date.now();
-const DATA_URLS = [
-  'availability.json' + BUST,
-  'https://raw.githubusercontent.com/Akmalhaniff/rembayung-availability/main/availability.json' + BUST
+const GRAB_BOOKING_FALLBACK = 'https://dineout.grab.com/my/en/restaurants/rembayung-kampung-baru--1-C8JDAVKJG2AXVA';
+const DATA_ENDPOINTS = [
+  '/api/availability',
+  'availability.json'
 ];
+
+// --- GENTLE AUDIO SYNTHESIZER (Web Audio API) ---
+function getAudioContext() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+// Warm, gentle 4-tone ascending chime (C5 -> E5 -> G5 -> C6) with smooth envelope
+function playGentleChime() {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    // Harmonic chord notes with soft marimba / harp tone
+    const notes = [
+      { freq: 523.25, time: 0.00, dur: 0.85, gain: 0.16 }, // C5
+      { freq: 659.25, time: 0.12, dur: 0.90, gain: 0.18 }, // E5
+      { freq: 783.99, time: 0.24, dur: 1.10, gain: 0.20 }, // G5
+      { freq: 1046.5, time: 0.38, dur: 1.40, gain: 0.22 }  // C6
+    ];
+
+    const now = ctx.currentTime;
+
+    // Master lowpass filter for gentle warmth
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2600, now);
+    filter.connect(ctx.destination);
+
+    notes.forEach(n => {
+      const osc = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, now + n.time);
+
+      // Smooth attack (15ms) and warm exponential release
+      gainNode.gain.setValueAtTime(0.0001, now + n.time);
+      gainNode.gain.exponentialRampToValueAtTime(n.gain, now + n.time + 0.015);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + n.time + n.dur);
+
+      osc.connect(gainNode);
+      gainNode.connect(filter);
+
+      osc.start(now + n.time);
+      osc.stop(now + n.time + n.dur);
+    });
+  } catch (err) {
+    console.warn('Audio notification failed:', err);
+  }
+}
+
+function updateSoundUI() {
+  const btn = document.getElementById('btnSoundToggle');
+  const icon = document.getElementById('soundIcon');
+  const label = document.getElementById('soundLabel');
+  if (soundEnabled) {
+    btn.className = 'btn-outline active';
+    icon.textContent = '🔔';
+    label.textContent = 'Sound: ON';
+  } else {
+    btn.className = 'btn-outline muted';
+    icon.textContent = '🔕';
+    label.textContent = 'Sound: OFF';
+  }
+}
+
+function toggleSoundAlerts() {
+  soundEnabled = !soundEnabled;
+  localStorage.setItem('rembayung_sound_alert', soundEnabled ? 'true' : 'false');
+  updateSoundUI();
+  if (soundEnabled) {
+    getAudioContext();
+    playGentleChime();
+  }
+}
+
+function testSoundAlert() {
+  getAudioContext();
+  playGentleChime();
+  const toast = document.getElementById('toastMessage');
+  toast.style.display = 'block';
+  toast.className = 'toast info';
+  toast.textContent = '🎵 Playing gentle notification chime...';
+  setTimeout(() => { toast.style.display = 'none'; }, 2500);
+}
+
+// Desktop & Tab Flashing Notifications
+function triggerNewOpeningAlert(newlyOpenedDates, bookingUrl) {
+  // 1. Play gentle sound
+  playGentleChime();
+
+  // 2. Visual banner on page
+  const banner = document.getElementById('newOpeningBanner');
+  const datesElem = document.getElementById('newOpeningDates');
+  const link = document.getElementById('newOpeningBookLink');
+
+  const dateListStr = newlyOpenedDates.map(d => `${fmtDate(d.date)} (${d.day || ''})`).join(', ');
+  datesElem.textContent = `Open dates: ${dateListStr}`;
+  link.href = bookingUrl;
+  banner.style.display = 'block';
+
+  // 3. Flashing Tab Title for background tabs
+  if (!titleFlashInterval) {
+    let flag = false;
+    titleFlashInterval = setInterval(() => {
+      document.title = flag ? `🔔 NEW TABLE OPEN! (${newlyOpenedDates.length})` : ORIGINAL_TITLE;
+      flag = !flag;
+    }, 1000);
+  }
+
+  // 4. Native Browser Notification (if granted)
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      const notif = new Notification('Rembayung Dine-In Open!', {
+        body: `New table opening detected for ${dateListStr}! Click here to book.`,
+        tag: 'rembayung-opening'
+      });
+      notif.onclick = () => {
+        window.focus();
+        const a = document.createElement('a');
+        a.href = bookingUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      };
+    } catch (e) {
+      console.warn('Desktop notification error:', e);
+    }
+  }
+}
+
+// Reset flashing title when user focuses the tab
+window.addEventListener('focus', () => {
+  if (titleFlashInterval) {
+    clearInterval(titleFlashInterval);
+    titleFlashInterval = null;
+    document.title = ORIGINAL_TITLE;
+  }
+});
+
+function requestBrowserNotifications() {
+  if (!('Notification' in window)) {
+    const elem = document.getElementById('browserNotifyStatus');
+    elem.textContent = 'Desktop notifications are not supported in this browser.';
+    elem.style.color = '#e74c3c';
+    return;
+  }
+  Notification.requestPermission().then(permission => {
+    updateBrowserNotifyUI();
+    if (permission === 'granted') {
+      new Notification('Notifications Enabled!', {
+        body: 'You will receive desktop alerts when Rembayung tables open.'
+      });
+    }
+  });
+}
+
+function updateBrowserNotifyUI() {
+  const elem = document.getElementById('browserNotifyStatus');
+  const btn = document.getElementById('btnBrowserNotify');
+  if (!('Notification' in window)) {
+    elem.textContent = 'Not supported in this browser';
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    elem.textContent = '✓ Desktop notifications active';
+    elem.style.color = 'var(--ok)';
+    btn.style.display = 'none';
+  } else if (Notification.permission === 'denied') {
+    elem.textContent = 'Blocked in browser settings';
+    elem.style.color = '#e74c3c';
+  } else {
+    elem.textContent = 'Click to enable';
+  }
+}
+
+// User interaction unlocks audio context automatically
+window.addEventListener('click', () => {
+  if (!audioCtx) getAudioContext();
+}, { once: true });
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fmtDuration(ms) {
+  if (ms === null || ms === undefined) return 'running...';
+  if (ms < 1000) return `${ms}ms`;
+  return `${(ms / 1000).toFixed(2)}s`;
+}
+
+function formatSourceLabel(source) {
+  const labels = {
+    'external-cron-webhook': 'External Cron (/api/cron)',
+    'manual-ui': 'Manual UI Check',
+    'cron-interval': 'Internal 5m Scheduler',
+    'server-boot': 'Server Boot Check',
+    'stale-auto-refresh': 'Stale Auto-Refresh',
+    'api-not-found': 'API 404 Not Found',
+    'http-error': 'Server HTTP Error'
+  };
+  return labels[source] || source || 'Server Task';
+}
+
+function toggleDebugLogs() {
+  const panel = document.getElementById('debugLogsPanel');
+  const btn = document.getElementById('btnDebugLogs');
+  const isHidden = panel.style.display === 'none';
+  panel.style.display = isHidden ? 'block' : 'none';
+  btn.classList.toggle('active', isHidden && !btn.classList.contains('has-err'));
+  if (isHidden) {
+    loadDebugLogs();
+  }
+}
+
+function renderDebugLogs(logs, lastCronPing) {
+  const listEl = document.getElementById('debugLogsList');
+  const countEl = document.getElementById('debugLogsCount');
+  const pingEl = document.getElementById('lastCronPingInfo');
+  const hintEl = document.getElementById('debugCronHint');
+  const btnEl = document.getElementById('btnDebugLogs');
+  const btnLabel = document.getElementById('debugLogsBtnLabel');
+
+  const safeLogs = Array.isArray(logs) ? logs.slice(0, 5) : [];
+  const errCount = safeLogs.filter(l => l.status === 'error').length;
+
+  countEl.textContent = `${safeLogs.length} / 5`;
+  countEl.className = errCount > 0 ? 'log-tag http-err' : 'log-tag http';
+
+  if (errCount > 0) {
+    btnEl.classList.add('has-err');
+    btnLabel.textContent = `🪵 Debug Logs (${errCount} err)`;
+  } else {
+    btnEl.classList.remove('has-err');
+    btnLabel.textContent = `🪵 Debug Logs (${safeLogs.length})`;
+  }
+
+  if (lastCronPing) {
+    pingEl.textContent = `Last /api/cron ping: ${lastCronPing.method} · HTTP ${lastCronPing.httpStatus} at ${lastCronPing.timestampMYT}`;
+  } else {
+    pingEl.textContent = 'No /api/cron webhook pings recorded since server start.';
+  }
+
+  if (safeLogs.length === 0) {
+    listEl.innerHTML = '<div class="debug-empty">No server execution logs yet. Click <b>Test /api/cron</b> or <b>Run Check Now</b> to record a run.</div>';
+  } else {
+    listEl.innerHTML = safeLogs.map(log => {
+      const st = log.status || 'success';
+      const statusTagClass = st === 'error' ? 'err' : (st === 'running' ? 'run' : (st === 'skipped' ? 'skip' : 'ok'));
+      const statusLabel = st === 'success' ? 'OK' : st.toUpperCase();
+      const httpTag = log.httpStatus
+        ? `<span class="log-tag ${log.httpStatus >= 400 ? 'http-err' : 'http'}">HTTP ${escapeHtml(log.httpStatus)}</span>`
+        : '';
+      const upstreamTag = (log.upstreamHttpStatus && log.upstreamHttpStatus !== log.httpStatus)
+        ? `<span class="log-tag ${log.upstreamHttpStatus >= 400 ? 'http-err' : 'http'}">Grab HTTP ${escapeHtml(log.upstreamHttpStatus)}</span>`
+        : '';
+      const reqLine = log.path
+        ? `<div class="log-req">${escapeHtml(log.method || 'GET')} ${escapeHtml(log.path)}${log.userAgent ? ' · UA: ' + escapeHtml(log.userAgent) : ''}</div>`
+        : '';
+      const errBox = log.error
+        ? `<div class="log-error-box">Error: ${escapeHtml(log.error)}</div>`
+        : '';
+
+      return `
+        <div class="debug-item ${escapeHtml(st)}">
+          <div class="debug-row-top">
+            <div class="debug-badges">
+              <span class="log-tag ${statusTagClass}">${statusLabel}</span>
+              ${httpTag}
+              ${upstreamTag}
+              <span class="log-source">${escapeHtml(formatSourceLabel(log.source))}</span>
+            </div>
+            <span class="log-meta">${escapeHtml(log.timestampMYT || log.timestamp || '')} &middot; ${escapeHtml(fmtDuration(log.durationMs))}</span>
+          </div>
+          <div class="log-summary">${escapeHtml(log.summary || 'Execution recorded.')}</div>
+          ${reqLine}
+          ${errBox}
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Diagnostic hint tailored to helping diagnose external cronjob HTTP errors
+  const hasCronLog = safeLogs.some(l => l.source === 'external-cron-webhook') || Boolean(lastCronPing);
+  const latestErr = safeLogs.find(l => l.status === 'error');
+  hintEl.style.display = 'block';
+  if (latestErr) {
+    hintEl.className = 'debug-hint warn';
+    hintEl.innerHTML =
+      `<b>Error detected (${escapeHtml(latestErr.httpStatus ? 'HTTP ' + latestErr.httpStatus : 'Execution Error')}):</b> ` +
+      `${escapeHtml(latestErr.error || latestErr.summary)}. ` +
+      `If your external cronjob still reports an HTTP error while <b>Test /api/cron</b> returns HTTP 200 here, check that your cronjob URL points to the public published <code>/api/cron</code> URL (not a private login-protected dev preview URL).`;
+  } else if (!hasCronLog) {
+    hintEl.className = 'debug-hint';
+    hintEl.innerHTML =
+      `<b>Why did your external cronjob fail with an HTTP error?</b> No external <code>/api/cron</code> ping has reached this server yet. ` +
+      `If <b>cron-job.org</b> fails with an HTTP error (such as 302/401/403/404) and nothing appears above, the request was blocked before reaching the app &mdash; make sure you use your <b>published public URL</b> ending in <code>/api/cron</code>, or click <b>Test /api/cron</b> above to verify the endpoint directly.`;
+  } else {
+    hintEl.className = 'debug-hint';
+    hintEl.innerHTML =
+      `<b>Cron endpoint healthy:</b> <code>/api/cron</code> responds immediately with <b>HTTP 200 OK</b> and runs the Grab Dine Out scan in the background so external cron services never time out.`;
+  }
+}
+
+async function loadDebugLogs() {
+  try {
+    const res = await fetch('/api/debug-logs?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    renderDebugLogs(data.logs, data.lastCronPing);
+  } catch (err) {
+    document.getElementById('debugLogsList').innerHTML =
+      `<div class="log-error-box">Could not load /api/debug-logs: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+async function testCronEndpoint() {
+  const btn = document.getElementById('btnTestCron');
+  const toast = document.getElementById('toastMessage');
+  btn.disabled = true;
+  const started = performance.now();
+  try {
+    const res = await fetch('/api/cron?t=' + Date.now(), { cache: 'no-store' });
+    const elapsed = Math.round(performance.now() - started);
+    const bodyText = await res.text();
+    let detail = '';
+    try {
+      const parsed = JSON.parse(bodyText);
+      detail = parsed.message || parsed.error || '';
+    } catch {
+      detail = bodyText.slice(0, 120);
+    }
+    toast.style.display = 'block';
+    toast.className = res.ok ? 'toast success' : 'toast info';
+    toast.textContent = `Cron test: HTTP ${res.status} (${elapsed}ms)${detail ? ' — ' + detail : ''}`;
+    setTimeout(() => { toast.style.display = 'none'; }, 5000);
+    await loadDebugLogs();
+    await pollServerStatus();
+  } catch (err) {
+    toast.style.display = 'block';
+    toast.className = 'toast info';
+    toast.textContent = 'Cron test network error: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function clearDebugLogs() {
+  try {
+    await fetch('/api/debug-logs', { method: 'DELETE' });
+    await loadDebugLogs();
+  } catch (err) {
+    console.warn('Could not clear debug logs:', err);
+  }
+}
 
 function fmtDate(s){
   const d = new Date(s + "T00:00:00");
@@ -90,9 +777,10 @@ function fmtTime(t){
 
 async function load(){
   let lastErr;
-  for(const url of DATA_URLS){
+  const bust = '?t=' + Date.now();
+  for(const endpoint of DATA_ENDPOINTS){
     try {
-      const res = await fetch(url, { cache:'no-store' });
+      const res = await fetch(endpoint + bust, { cache:'no-store' });
       if(!res.ok) throw new Error('HTTP ' + res.status);
       render(await res.json());
       return;
@@ -102,13 +790,42 @@ async function load(){
 }
 
 function render(data){
-  // lastUpdated is now in MYT (e.g. "2026-09-18 16:40:18 MYT")
+  const provider = data.provider || 'Grab Dine Out';
   document.getElementById('updated').textContent =
-    'Last updated: ' + data.lastUpdated + (data.partySize ? '  ·  Party of ' + data.partySize : '') + ' (Malaysia Time)';
+    'Last updated: ' + data.lastUpdated + (data.partySize ? '  ·  Party of ' + data.partySize : '') + '  ·  ' + provider + ' (MYT)';
 
-  // Show queue / server error banner instead of "all closed"
+  const sel = document.getElementById('partySelect');
+  if (data.partySize && sel && !sel.dataset.userChanged) {
+    sel.value = String(data.partySize);
+  }
+
+  // Check for newly opened dates compared to previously known state
+  const dates = data.dates || [];
+  const currentOpenDates = new Set();
+  const newlyOpenedDates = [];
+
+  dates.forEach(d => {
+    if (d.available) {
+      currentOpenDates.add(d.date);
+      // If we already had a known baseline and this date is newly open
+      if (knownAvailableDates !== null && !knownAvailableDates.has(d.date)) {
+        newlyOpenedDates.push(d);
+      }
+    }
+  });
+
+  // Trigger sound chime & notification if fresh table opens
+  if (newlyOpenedDates.length > 0) {
+    const bookUrl = data.bookingPage || GRAB_BOOKING_FALLBACK;
+    triggerNewOpeningAlert(newlyOpenedDates, bookUrl);
+  }
+
+  // Update known set
+  knownAvailableDates = currentOpenDates;
+
+  // Show queue / server error banner
   const q = document.getElementById('queue');
-  const allError = data.dates && data.dates.length > 0 && data.dates.every(d => d.note === 'error');
+  const allError = dates.length > 0 && dates.every(d => d.note === 'error');
   if (data.serverError) {
     q.style.display = 'block';
     q.style.background = 'rgba(231,76,60,.12)';
@@ -116,15 +833,15 @@ function render(data){
     q.style.color = '#e74c3c';
     q.innerHTML = '⚠️ <b>We can\'t reach our servers</b><br>' +
       (data.serverErrorMessage || 'They should be back up shortly - if you are experiencing this issue for a prolonged time please contact the venue') +
-      '<br><span style="font-size:.8em;opacity:.8">Detected ' + (data.serverErrorAt || '') + ' — job will retry</span>';
+      '<br><span style="font-size:.8em;opacity:.8">Detected ' + (data.serverErrorAt || '') + ' — background job will retry</span>';
   } else if (data.queueActive) {
     const mins = data.queueWaitMins || 4;
     q.style.display = 'block';
     q.style.background = 'rgba(241,196,15,.12)';
     q.style.borderColor = 'rgba(241,196,15,.35)';
     q.style.color = '#f1c40f';
-    q.innerHTML = '⏳ <b>UMAI is in virtual queue</b><br>' +
-      (data.queueMessage || 'Masa menunggu anda dianggarkan selama ' + mins + ' minit') +
+    q.innerHTML = '⏳ <b>Booking queue active</b><br>' +
+      (data.queueMessage || 'Estimated wait: ' + mins + ' min') +
       '<br><span style="font-size:.8em;opacity:.8">Job is waiting in line — will retry in ~' + mins + ' min (detected ' + (data.queueDetectedAt || '') + ')</span>';
   } else if (allError) {
     q.style.display = 'block';
@@ -138,19 +855,27 @@ function render(data){
     q.style.display = 'none';
   }
 
-  const dates = data.dates || [];
+  lastRenderedData = data;
   const open = dates.filter(d => d.available);
   const take = dates.filter(d => d.takeaway);
   const summary = document.getElementById('summary');
-  summary.innerHTML = (open.length || take.length)
-    ? '🎉 <b>' + open.length + '</b> dine-in' + (open.length===1?'':'s') +
-      ' &middot; <b>' + take.length + '</b> takeaway open' +
-      ' (of ' + dates.length + ' days)'
-    : 'No dine-in or takeaway openings in the next ' + dates.length + ' days';
+  if (open.length > 0) {
+    summary.innerHTML = '🎉 <b>' + open.length + '</b> dine-in' + (open.length === 1 ? '' : 's') +
+      ' open (of ' + dates.length + ' days)' +
+      (showTakeaway && take.length > 0 ? ' &middot; <span style="color:#5dade2">' + take.length + ' takeaway</span>' : '');
+  } else if (showTakeaway && take.length > 0) {
+    summary.innerHTML = 'No dine-in openings in the scanned ' + dates.length + ' days' +
+      '<div style="font-size:.82rem; color:#5dade2; margin-top:4px;">Showing ' + take.length + ' takeaway-only day' + (take.length === 1 ? '' : 's') + ' (Grab leaves Take Away open for 4/6/8 pax)</div>';
+  } else {
+    summary.innerHTML = 'No dine-in openings in the scanned ' + dates.length + ' days' +
+      (take.length > 0
+        ? '<div style="font-size:.78rem; color:var(--muted); margin-top:4px;">' + take.length + ' takeaway-only day' + (take.length === 1 ? '' : 's') + ' filtered out (Grab keeps Take Away open for 4/6/8 pax) &middot; <a href="#" onclick="toggleTakeawayFilter(); return false;" style="color:#5dade2;">Show takeaway</a></div>'
+        : '');
+  }
 
   const list = document.getElementById('list');
   list.innerHTML = '';
-  document.getElementById('empty').style.display = 'none';
+  document.getElementById('empty').style.display = (dates.length === 0) ? 'block' : 'none';
 
   const horizon = document.getElementById('horizon');
   if (data.furthestBookable) {
@@ -161,42 +886,270 @@ function render(data){
   }
 
   dates.forEach(d => {
-    const diOpen = !!d.available, taOpen = !!d.takeaway;
+    const diOpen = !!d.available;
+    const taOpen = showTakeaway && !!d.takeaway;
     const card = document.createElement('div');
     card.className = 'card ' + (diOpen ? 'open' : (taOpen ? 'take' : 'closed'));
     const diTimes = (d.times || []).map(t => '<span class="chip">'+fmtTime(t)+'</span>').join('');
     const taTimes = (d.takeawayTimes || []).map(t => '<span class="chip take">'+fmtTime(t)+'</span>').join('');
     const status = diOpen
       ? '<span class="badge yes">DINE-IN OPEN</span>'
-      : (taOpen ? '<span class="badge no">takeaway only</span>' : '<span class="badge no">closed</span>');
+      : (taOpen ? '<span class="badge no">takeaway only</span>' : '<span class="badge no">no dine-in</span>');
     const diOpened = (diOpen && d.dineInOpenedAt) ? '<div class="opened">opened ' + d.dineInOpenedAt + '</div>' : '';
     const taOpened = (taOpen && d.takeawayOpenedAt) ? '<div class="opened">opened ' + d.takeawayOpenedAt + '</div>' : '';
+    const closedNoteText = (d.note && d.note !== 'no dine-in yet' && d.note !== 'error')
+      ? escapeHtml(d.note)
+      : 'No dine-in available';
     const diSection = '<div class="label">Dine-in</div>' +
-      (diOpen ? '<div class="times">'+diTimes+'</div>'+diOpened : '<div class="closed-note">No dine-in yet</div>');
-    const taSection = '<div class="label">Takeaway</div>' +
-      (taOpen ? '<div class="times">'+taTimes+'</div>'+taOpened : '<div class="closed-note">No takeaway</div>');
-    const bookUrl = (data.bookingPage || 'https://reservation.umai.io/en/widget/rembayung')
-      + '?party_size=' + (data.partySize || 3) + '&date=' + d.date;
+      (diOpen ? '<div class="times">'+diTimes+'</div>'+diOpened : '<div class="closed-note">'+closedNoteText+'</div>');
+    const taSection = showTakeaway
+      ? ('<div class="label">Takeaway</div>' +
+        (taOpen ? '<div class="times">'+taTimes+'</div>'+taOpened : '<div class="closed-note">No takeaway</div>'))
+      : '';
+    const bookUrl = data.bookingPage || GRAB_BOOKING_FALLBACK;
     const book = (diOpen || taOpen)
-      ? '<a class="book" href="'+ bookUrl +'" target="_blank" rel="noopener">' +
-        (diOpen ? 'Book this date on UMAI &rarr;' : 'Book takeaway on UMAI &rarr;') + '</a>'
+      ? '<a class="book" href="'+ bookUrl +'" target="_blank" rel="noopener noreferrer">' +
+        (diOpen ? 'Book dine-in on Grab Dine Out &rarr;' : 'Book takeaway on Grab Dine Out &rarr;') + '</a>'
       : '';
     card.innerHTML =
       '<div class="top"><span class="date">'+fmtDate(d.date)+'</span>'+ status +'</div>'+
       '<div class="day">'+ (d.day||'') +'</div>'+
       diSection + taSection + book;
+
     if (diOpen || taOpen) {
       card.onclick = function(e){
-        if (e.target.tagName === 'A') return;   // let the link handle its own click
-        window.open(bookUrl, '_blank', 'noopener');
+        if (e.target.tagName === 'A') return;
+        const a = document.createElement('a');
+        a.href = bookUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
       };
     }
     list.appendChild(card);
   });
 }
 
+function updateTakeawayFilterUI() {
+  const btn = document.getElementById('btnTakeawayFilter');
+  const label = document.getElementById('takeawayFilterLabel');
+  if (!btn || !label) return;
+  if (showTakeaway) {
+    btn.className = 'btn-outline';
+    label.textContent = '🥡 Showing Takeaway';
+  } else {
+    btn.className = 'btn-outline active';
+    label.textContent = '🍽️ Dine-In Only';
+  }
+}
+
+function toggleTakeawayFilter() {
+  showTakeaway = !showTakeaway;
+  localStorage.setItem('rembayung_show_takeaway', showTakeaway ? 'true' : 'false');
+  updateTakeawayFilterUI();
+  if (lastRenderedData) {
+    render(lastRenderedData);
+  }
+}
+
+document.getElementById('partySelect').addEventListener('change', function() {
+  this.dataset.userChanged = 'true';
+});
+
+function updateWebhookDisplay() {
+  const loc = window.location;
+  const webhookUrl = `${loc.protocol}//${loc.host}/api/cron`;
+  document.getElementById('webhookUrlText').textContent = webhookUrl;
+}
+
+function copyWebhook() {
+  const txt = document.getElementById('webhookUrlText').textContent;
+  const toast = document.getElementById('toastMessage');
+  navigator.clipboard.writeText(txt).then(() => {
+    toast.style.display = 'block';
+    toast.className = 'toast success';
+    toast.textContent = '✓ Copied 24/7 Webhook URL to clipboard!';
+    setTimeout(() => { toast.style.display = 'none'; }, 3000);
+  }).catch(() => {
+    toast.style.display = 'block';
+    toast.className = 'toast info';
+    toast.textContent = 'Copy this webhook URL: ' + txt;
+  });
+}
+
+function toggleDrawer() {
+  const d = document.getElementById('settingsDrawer');
+  d.style.display = (d.style.display === 'block') ? 'none' : 'block';
+}
+
+// Server Job Status Polling
+async function pollServerStatus() {
+  try {
+    const res = await fetch('/api/status', { cache:'no-store' });
+    if (!res.ok) return;
+    const st = await res.json();
+    isJobRunning = st.isRunning;
+
+    const dot = document.getElementById('statusDot');
+    const statusText = document.getElementById('jobStatusText');
+    const btn = document.getElementById('btnRunJob');
+    const btnIcon = document.getElementById('btnIcon');
+    const btnText = document.getElementById('btnText');
+    const tgBadge = document.getElementById('tgStatusBadge');
+
+    if (st.telegramAlertsConfigured) {
+      tgBadge.textContent = '✓ Telegram Connected';
+      tgBadge.style.color = 'var(--ok)';
+    } else {
+      tgBadge.textContent = '⚠️ Telegram Not Configured';
+      tgBadge.style.color = 'var(--muted)';
+    }
+
+    if (st.isRunning) {
+      dot.className = 'dot busy';
+      statusText.textContent = 'Server Job: Scanning Grab Dine Out...';
+      btn.disabled = true;
+      btnIcon.className = 'spinner';
+      btnIcon.textContent = '';
+      btnText.textContent = 'Checking Grab...';
+    } else {
+      dot.className = 'dot pulse';
+      statusText.textContent = 'Server Job: Grab Dine Out (Every 5m)';
+      btn.disabled = false;
+      btnIcon.className = '';
+      btnIcon.textContent = '⚡';
+      btnText.textContent = 'Run Check Now';
+    }
+
+    if (st.nextRunTime) {
+      nextRunTimestamp = new Date(st.nextRunTime).getTime();
+    }
+
+    if (Array.isArray(st.debugLogs)) {
+      renderDebugLogs(st.debugLogs, st.lastCronPing);
+    }
+  } catch (e) {
+    // Ignore network errors in status poll
+  }
+}
+
+function updateCountdown() {
+  const cd = document.getElementById('countdownText');
+  if (isJobRunning) {
+    cd.textContent = 'Scanning Grab Dine Out now...';
+    return;
+  }
+  if (!nextRunTimestamp) {
+    cd.textContent = 'Auto-check: every 5 min';
+    return;
+  }
+  const diff = Math.max(0, Math.floor((nextRunTimestamp - Date.now()) / 1000));
+  const m = Math.floor(diff / 60);
+  const s = diff % 60;
+  const sPad = s < 10 ? '0' + s : s;
+  cd.textContent = `Next check in: ${m}:${sPad}`;
+}
+
+async function triggerManualJob() {
+  const btn = document.getElementById('btnRunJob');
+  const btnIcon = document.getElementById('btnIcon');
+  const btnText = document.getElementById('btnText');
+  const toast = document.getElementById('toastMessage');
+
+  const partySize = document.getElementById('partySelect').value;
+  const days = document.getElementById('daysSelect').value;
+
+  btn.disabled = true;
+  btnIcon.className = 'spinner';
+  btnIcon.textContent = '';
+  btnText.textContent = 'Scanning Grab...';
+
+  toast.style.display = 'block';
+  toast.className = 'toast info';
+  toast.textContent = `Scanning Grab Dine Out for party of ${partySize} (${days} days)...`;
+
+  try {
+    const res = await fetch('/api/run-job', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ partySize, days })
+    });
+    const result = await res.json();
+
+    if (result.success && result.result) {
+      const r = result.result;
+      toast.className = 'toast success';
+      if (r.dineInOpenCount > 0) {
+        toast.textContent = `✓ Scan complete! 🎉 ${r.dineInOpenCount} dine-in opening${r.dineInOpenCount === 1 ? '' : 's'} found!`;
+      } else if (r.takeawayOpenCount > 0 && !showTakeaway) {
+        toast.textContent = `✓ Scan complete! No dine-in openings yet (${r.takeawayOpenCount} takeaway-only days filtered out).`;
+      } else if (r.takeawayOpenCount > 0) {
+        toast.textContent = `✓ Scan complete! 0 dine-in, ${r.takeawayOpenCount} takeaway-only days found.`;
+      } else {
+        toast.textContent = `✓ Scan complete! No dine-in openings found for party of ${partySize}.`;
+      }
+      setTimeout(() => { toast.style.display = 'none'; }, 6000);
+      await load();
+      await pollServerStatus();
+    } else {
+      toast.className = 'toast info';
+      toast.textContent = result.message || 'Job triggered on server';
+    }
+  } catch (err) {
+    toast.className = 'toast info';
+    toast.textContent = 'Job started on server: ' + err.message;
+  } finally {
+    pollServerStatus();
+  }
+}
+
+async function testAndSaveTelegram() {
+  const botToken = document.getElementById('tgBotToken').value.trim();
+  const chatId = document.getElementById('tgChatId').value.trim();
+  const resElem = document.getElementById('tgTestResult');
+
+  if (!botToken || !chatId) {
+    resElem.textContent = 'Please enter both Bot Token and Chat ID';
+    resElem.style.color = '#e74c3c';
+    return;
+  }
+
+  resElem.textContent = 'Sending test alert to Telegram...';
+  resElem.style.color = '#5dade2';
+
+  try {
+    const res = await fetch('/api/telegram-test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ botToken, chatId, save: true })
+    });
+    const data = await res.json();
+    if (data.success) {
+      resElem.textContent = '✓ Test sent & credentials saved successfully!';
+      resElem.style.color = 'var(--ok)';
+      pollServerStatus();
+    } else {
+      resElem.textContent = 'Error: ' + (data.error || 'Failed to send alert');
+      resElem.style.color = '#e74c3c';
+    }
+  } catch (err) {
+    resElem.textContent = 'Network error: ' + err.message;
+    resElem.style.color = '#e74c3c';
+  }
+}
+
+updateSoundUI();
+updateTakeawayFilterUI();
+updateBrowserNotifyUI();
+updateWebhookDisplay();
 load();
+loadDebugLogs();
+pollServerStatus();
 setInterval(load, REFRESH_MS);
+setInterval(pollServerStatus, 5000);
+setInterval(updateCountdown, 1000);
 </script>
 </body>
 </html>

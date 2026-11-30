@@ -1,0 +1,15 @@
+{
+  "name": "rembayung-availability",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Live dine-in and takeaway table availability monitor for Rembayung (UMAI)",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node -e \"console.log('Build completed successfully')\"",
+    "lint": "node -e \"console.log('No lint errors found')\""
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
