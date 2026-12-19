@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-19 07:55:39 MYT",
+  "lastUpdated": "2026-12-19 11:42:25 MYT",
   "provider": "Grab Dine Out",
   "partySizes": [
     4,
@@ -29,20 +29,14 @@
       "available": false,
       "times": [],
       "dineInParties": [],
-      "takeaway": true,
-      "takeawayTimes": [
-        "12:45"
-      ],
-      "takeawayParties": [
-        4
-      ],
+      "takeaway": false,
+      "takeawayTimes": [],
+      "takeawayParties": [],
       "parties": {
         "4": {
           "dineIn": [],
-          "takeaway": [
-            "12:45"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         },
         "5": {
           "dineIn": [],
@@ -68,7 +62,7 @@
       "calendarStatus": "open",
       "note": "fully booked",
       "dineInOpenedAt": null,
-      "takeawayOpenedAt": "2026-12-06 04:56:21"
+      "takeawayOpenedAt": null
     },
     {
       "date": "2026-12-20",
