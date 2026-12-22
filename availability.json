@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-22 09:29:19 MYT",
+  "lastUpdated": "2026-12-22 15:52:47 MYT",
   "provider": "Grab Dine Out",
   "partySizes": [
     4,
@@ -31,21 +31,18 @@
       "dineInParties": [],
       "takeaway": true,
       "takeawayTimes": [
-        "12:30",
         "18:15",
         "18:30",
         "18:45"
       ],
       "takeawayParties": [
         4,
-        6,
         8
       ],
       "parties": {
         "4": {
           "dineIn": [],
           "takeaway": [
-            "12:30",
             "18:15",
             "18:30",
             "18:45"
@@ -59,10 +56,8 @@
         },
         "6": {
           "dineIn": [],
-          "takeaway": [
-            "12:30"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         },
         "7": {
           "dineIn": [],
@@ -72,7 +67,6 @@
         "8": {
           "dineIn": [],
           "takeaway": [
-            "12:30",
             "18:30",
             "18:45"
           ],
@@ -92,22 +86,16 @@
       "dineInParties": [],
       "takeaway": true,
       "takeawayTimes": [
-        "18:15",
-        "18:30",
-        "18:45"
+        "18:30"
       ],
       "takeawayParties": [
-        4,
-        6,
-        8
+        4
       ],
       "parties": {
         "4": {
           "dineIn": [],
           "takeaway": [
-            "18:15",
-            "18:30",
-            "18:45"
+            "18:30"
           ],
           "note": ""
         },
@@ -118,11 +106,8 @@
         },
         "6": {
           "dineIn": [],
-          "takeaway": [
-            "18:30",
-            "18:45"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         },
         "7": {
           "dineIn": [],
@@ -131,10 +116,8 @@
         },
         "8": {
           "dineIn": [],
-          "takeaway": [
-            "18:30"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         }
       },
       "calendarStatus": "open",
