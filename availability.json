@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-23 08:56:19 MYT",
+  "lastUpdated": "2026-12-23 14:53:35 MYT",
   "provider": "Grab Dine Out",
   "partySizes": [
     4,
@@ -193,22 +193,14 @@
       "available": false,
       "times": [],
       "dineInParties": [],
-      "takeaway": true,
-      "takeawayTimes": [
-        "18:45"
-      ],
-      "takeawayParties": [
-        4,
-        6,
-        8
-      ],
+      "takeaway": false,
+      "takeawayTimes": [],
+      "takeawayParties": [],
       "parties": {
         "4": {
           "dineIn": [],
-          "takeaway": [
-            "18:45"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         },
         "5": {
           "dineIn": [],
@@ -217,10 +209,8 @@
         },
         "6": {
           "dineIn": [],
-          "takeaway": [
-            "18:45"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         },
         "7": {
           "dineIn": [],
@@ -229,16 +219,14 @@
         },
         "8": {
           "dineIn": [],
-          "takeaway": [
-            "18:45"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         }
       },
       "calendarStatus": "open",
       "note": "fully booked",
       "dineInOpenedAt": null,
-      "takeawayOpenedAt": "2026-12-15 00:49:26"
+      "takeawayOpenedAt": null
     },
     {
       "date": "2026-12-28",
@@ -275,7 +263,6 @@
         "6": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:15",
             "18:30"
           ],
@@ -289,7 +276,6 @@
         "8": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:15",
             "18:30"
           ],
@@ -379,7 +365,6 @@
         "6": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:15",
             "18:30",
             "18:45"
@@ -394,7 +379,6 @@
         "8": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:15",
             "18:30",
             "18:45"
