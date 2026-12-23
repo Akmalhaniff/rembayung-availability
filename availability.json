@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-23 14:53:35 MYT",
+  "lastUpdated": "2026-12-23 22:31:27 MYT",
   "provider": "Grab Dine Out",
   "partySizes": [
     4,
@@ -36,31 +36,31 @@
         "4": {
           "dineIn": [],
           "takeaway": [],
-          "note": "fully booked"
+          "note": "We're sorry, but this venue kindly requests that all online reservations be made at least 0.5 hours in advance. Please try a later time or contact the venue directly for more information."
         },
         "5": {
           "dineIn": [],
           "takeaway": [],
-          "note": "fully booked"
+          "note": "We're sorry, but this venue kindly requests that all online reservations be made at least 0.5 hours in advance. Please try a later time or contact the venue directly for more information."
         },
         "6": {
           "dineIn": [],
           "takeaway": [],
-          "note": "fully booked"
+          "note": "We're sorry, but this venue kindly requests that all online reservations be made at least 0.5 hours in advance. Please try a later time or contact the venue directly for more information."
         },
         "7": {
           "dineIn": [],
           "takeaway": [],
-          "note": "fully booked"
+          "note": "We're sorry, but this venue kindly requests that all online reservations be made at least 0.5 hours in advance. Please try a later time or contact the venue directly for more information."
         },
         "8": {
           "dineIn": [],
           "takeaway": [],
-          "note": "fully booked"
+          "note": "We're sorry, but this venue kindly requests that all online reservations be made at least 0.5 hours in advance. Please try a later time or contact the venue directly for more information."
         }
       },
-      "calendarStatus": "open",
-      "note": "fully booked",
+      "calendarStatus": "full",
+      "note": "We're sorry, but this venue kindly requests that all online reservations be made at least 0.5 hours in advance. Please try a later time or contact the venue directly for more information.",
       "dineInOpenedAt": null,
       "takeawayOpenedAt": null
     },
@@ -236,7 +236,6 @@
       "dineInParties": [],
       "takeaway": true,
       "takeawayTimes": [
-        "12:45",
         "18:15",
         "18:30"
       ],
@@ -249,7 +248,6 @@
         "4": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:15",
             "18:30"
           ],
@@ -336,7 +334,6 @@
       "dineInParties": [],
       "takeaway": true,
       "takeawayTimes": [
-        "12:45",
         "18:15",
         "18:30",
         "18:45"
@@ -350,7 +347,6 @@
         "4": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:15",
             "18:30",
             "18:45"
