@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-26 10:17:18 MYT",
+  "lastUpdated": "2026-12-26 16:47:38 MYT",
   "provider": "Grab Dine Out",
   "partySizes": [
     4,
@@ -70,14 +70,21 @@
       "available": false,
       "times": [],
       "dineInParties": [],
-      "takeaway": false,
-      "takeawayTimes": [],
-      "takeawayParties": [],
+      "takeaway": true,
+      "takeawayTimes": [
+        "12:45"
+      ],
+      "takeawayParties": [
+        4,
+        6
+      ],
       "parties": {
         "4": {
           "dineIn": [],
-          "takeaway": [],
-          "note": "fully booked"
+          "takeaway": [
+            "12:45"
+          ],
+          "note": ""
         },
         "5": {
           "dineIn": [],
@@ -86,8 +93,10 @@
         },
         "6": {
           "dineIn": [],
-          "takeaway": [],
-          "note": "fully booked"
+          "takeaway": [
+            "12:45"
+          ],
+          "note": ""
         },
         "7": {
           "dineIn": [],
@@ -103,7 +112,7 @@
       "calendarStatus": "open",
       "note": "fully booked",
       "dineInOpenedAt": null,
-      "takeawayOpenedAt": null
+      "takeawayOpenedAt": "2026-12-15 00:49:26"
     },
     {
       "date": "2026-12-28",
@@ -117,8 +126,7 @@
       ],
       "takeawayParties": [
         4,
-        6,
-        8
+        6
       ],
       "parties": {
         "4": {
@@ -147,10 +155,8 @@
         },
         "8": {
           "dineIn": [],
-          "takeaway": [
-            "18:15"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         }
       },
       "calendarStatus": "open",
@@ -255,8 +261,7 @@
           "dineIn": [],
           "takeaway": [
             "18:15",
-            "18:30",
-            "18:45"
+            "18:30"
           ],
           "note": ""
         },
@@ -269,8 +274,7 @@
           "dineIn": [],
           "takeaway": [
             "18:15",
-            "18:30",
-            "18:45"
+            "18:30"
           ],
           "note": ""
         }
