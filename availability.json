@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-29 16:09:43 MYT",
+  "lastUpdated": "2026-12-30 00:30:22 MYT",
   "provider": "Grab Dine Out",
   "partySizes": [
     4,
@@ -13,7 +13,7 @@
   "note": "Live availability via Grab Dine Out (Chope) for every party size. Dine-in and takeaway are shown separately.",
   "bookingPage": "https://dineout.grab.com/my/en/restaurants/rembayung-kampung-baru--1-C8JDAVKJG2AXVA",
   "appDeepLink": "grab://open?screen=MERCHANT_DETAILS&merchant_id=1-C8JDAVKJG2AXVA",
-  "furthestBookable": "2027-01-11",
+  "furthestBookable": "2027-01-12",
   "bookingWindowDays": 13,
   "queueActive": false,
   "queueWaitMins": 0,
@@ -23,66 +23,6 @@
   "serverErrorMessage": "",
   "serverErrorAt": null,
   "dates": [
-    {
-      "date": "2026-12-29",
-      "day": "Tue",
-      "available": false,
-      "times": [],
-      "dineInParties": [],
-      "takeaway": true,
-      "takeawayTimes": [
-        "18:15",
-        "18:30",
-        "18:45"
-      ],
-      "takeawayParties": [
-        4,
-        6,
-        8
-      ],
-      "parties": {
-        "4": {
-          "dineIn": [],
-          "takeaway": [
-            "18:15",
-            "18:30",
-            "18:45"
-          ],
-          "note": ""
-        },
-        "5": {
-          "dineIn": [],
-          "takeaway": [],
-          "note": "fully booked"
-        },
-        "6": {
-          "dineIn": [],
-          "takeaway": [
-            "18:15",
-            "18:30",
-            "18:45"
-          ],
-          "note": ""
-        },
-        "7": {
-          "dineIn": [],
-          "takeaway": [],
-          "note": "fully booked"
-        },
-        "8": {
-          "dineIn": [],
-          "takeaway": [
-            "18:30",
-            "18:45"
-          ],
-          "note": ""
-        }
-      },
-      "calendarStatus": "open",
-      "note": "fully booked",
-      "dineInOpenedAt": null,
-      "takeawayOpenedAt": "2026-12-24 04:08:24"
-    },
     {
       "date": "2026-12-30",
       "day": "Wed",
@@ -96,7 +36,6 @@
       ],
       "takeawayParties": [
         4,
-        6,
         8
       ],
       "parties": {
@@ -115,11 +54,8 @@
         },
         "6": {
           "dineIn": [],
-          "takeaway": [
-            "18:15",
-            "18:30"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         },
         "7": {
           "dineIn": [],
@@ -148,21 +84,15 @@
       "dineInParties": [],
       "takeaway": true,
       "takeawayTimes": [
-        "18:15",
-        "18:30",
         "18:45"
       ],
       "takeawayParties": [
-        4,
-        6,
-        8
+        4
       ],
       "parties": {
         "4": {
           "dineIn": [],
           "takeaway": [
-            "18:15",
-            "18:30",
             "18:45"
           ],
           "note": ""
@@ -174,11 +104,8 @@
         },
         "6": {
           "dineIn": [],
-          "takeaway": [
-            "18:15",
-            "18:30"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         },
         "7": {
           "dineIn": [],
@@ -187,10 +114,8 @@
         },
         "8": {
           "dineIn": [],
-          "takeaway": [
-            "18:15"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         }
       },
       "calendarStatus": "open",
@@ -247,8 +172,7 @@
       "dineInParties": [],
       "takeaway": true,
       "takeawayTimes": [
-        "18:30",
-        "18:45"
+        "18:30"
       ],
       "takeawayParties": [
         4,
@@ -259,8 +183,7 @@
         "4": {
           "dineIn": [],
           "takeaway": [
-            "18:30",
-            "18:45"
+            "18:30"
           ],
           "note": ""
         },
@@ -272,8 +195,7 @@
         "6": {
           "dineIn": [],
           "takeaway": [
-            "18:30",
-            "18:45"
+            "18:30"
           ],
           "note": ""
         },
@@ -285,8 +207,7 @@
         "8": {
           "dineIn": [],
           "takeaway": [
-            "18:30",
-            "18:45"
+            "18:30"
           ],
           "note": ""
         }
@@ -304,7 +225,6 @@
       "dineInParties": [],
       "takeaway": true,
       "takeawayTimes": [
-        "12:45",
         "18:15",
         "18:30",
         "18:45"
@@ -318,7 +238,6 @@
         "4": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:15",
             "18:30",
             "18:45"
@@ -333,7 +252,6 @@
         "6": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:15",
             "18:30",
             "18:45"
@@ -348,7 +266,6 @@
         "8": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:15",
             "18:30",
             "18:45"
@@ -686,11 +603,8 @@
       "dineInParties": [],
       "takeaway": true,
       "takeawayTimes": [
-        "12:30",
         "12:45",
-        "18:15",
-        "18:30",
-        "18:45"
+        "18:30"
       ],
       "takeawayParties": [
         4,
@@ -701,11 +615,8 @@
         "4": {
           "dineIn": [],
           "takeaway": [
-            "12:30",
             "12:45",
-            "18:15",
-            "18:30",
-            "18:45"
+            "18:30"
           ],
           "note": ""
         },
@@ -717,11 +628,8 @@
         "6": {
           "dineIn": [],
           "takeaway": [
-            "12:30",
             "12:45",
-            "18:15",
-            "18:30",
-            "18:45"
+            "18:30"
           ],
           "note": ""
         },
@@ -733,11 +641,8 @@
         "8": {
           "dineIn": [],
           "takeaway": [
-            "12:30",
             "12:45",
-            "18:15",
-            "18:30",
-            "18:45"
+            "18:30"
           ],
           "note": ""
         }
@@ -884,6 +789,75 @@
       "note": "fully booked",
       "dineInOpenedAt": null,
       "takeawayOpenedAt": "2026-12-29 16:09:43"
+    },
+    {
+      "date": "2027-01-12",
+      "day": "Tue",
+      "available": false,
+      "times": [],
+      "dineInParties": [],
+      "takeaway": true,
+      "takeawayTimes": [
+        "12:30",
+        "12:45",
+        "18:15",
+        "18:30",
+        "18:45"
+      ],
+      "takeawayParties": [
+        4,
+        6,
+        8
+      ],
+      "parties": {
+        "4": {
+          "dineIn": [],
+          "takeaway": [
+            "12:30",
+            "12:45",
+            "18:15",
+            "18:30",
+            "18:45"
+          ],
+          "note": ""
+        },
+        "5": {
+          "dineIn": [],
+          "takeaway": [],
+          "note": "fully booked"
+        },
+        "6": {
+          "dineIn": [],
+          "takeaway": [
+            "12:30",
+            "12:45",
+            "18:15",
+            "18:30",
+            "18:45"
+          ],
+          "note": ""
+        },
+        "7": {
+          "dineIn": [],
+          "takeaway": [],
+          "note": "fully booked"
+        },
+        "8": {
+          "dineIn": [],
+          "takeaway": [
+            "12:30",
+            "12:45",
+            "18:15",
+            "18:30",
+            "18:45"
+          ],
+          "note": ""
+        }
+      },
+      "calendarStatus": "open",
+      "note": "fully booked",
+      "dineInOpenedAt": null,
+      "takeawayOpenedAt": "2026-12-30 00:30:22"
     }
   ]
 }
