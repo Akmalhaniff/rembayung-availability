@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-30 10:49:52 MYT",
+  "lastUpdated": "2026-12-30 17:58:47 MYT",
   "provider": "Grab Dine Out",
   "partySizes": [
     4,
@@ -29,23 +29,14 @@
       "available": false,
       "times": [],
       "dineInParties": [],
-      "takeaway": true,
-      "takeawayTimes": [
-        "18:15",
-        "18:30"
-      ],
-      "takeawayParties": [
-        4,
-        8
-      ],
+      "takeaway": false,
+      "takeawayTimes": [],
+      "takeawayParties": [],
       "parties": {
         "4": {
           "dineIn": [],
-          "takeaway": [
-            "18:15",
-            "18:30"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         },
         "5": {
           "dineIn": [],
@@ -64,17 +55,14 @@
         },
         "8": {
           "dineIn": [],
-          "takeaway": [
-            "18:15",
-            "18:30"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         }
       },
       "calendarStatus": "open",
       "note": "fully booked",
       "dineInOpenedAt": null,
-      "takeawayOpenedAt": "2026-12-18 00:45:23"
+      "takeawayOpenedAt": null
     },
     {
       "date": "2026-12-31",
@@ -169,9 +157,7 @@
         "18:30"
       ],
       "takeawayParties": [
-        4,
-        6,
-        8
+        4
       ],
       "parties": {
         "4": {
@@ -188,10 +174,8 @@
         },
         "6": {
           "dineIn": [],
-          "takeaway": [
-            "18:30"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         },
         "7": {
           "dineIn": [],
@@ -200,10 +184,8 @@
         },
         "8": {
           "dineIn": [],
-          "takeaway": [
-            "18:30"
-          ],
-          "note": ""
+          "takeaway": [],
+          "note": "fully booked"
         }
       },
       "calendarStatus": "open",
@@ -597,7 +579,6 @@
       "dineInParties": [],
       "takeaway": true,
       "takeawayTimes": [
-        "12:45",
         "18:30"
       ],
       "takeawayParties": [
@@ -609,7 +590,6 @@
         "4": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:30"
           ],
           "note": ""
@@ -622,7 +602,6 @@
         "6": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:30"
           ],
           "note": ""
@@ -635,7 +614,6 @@
         "8": {
           "dineIn": [],
           "takeaway": [
-            "12:45",
             "18:30"
           ],
           "note": ""
