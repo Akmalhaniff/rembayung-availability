@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2027-01-01 21:39:31 MYT",
+  "lastUpdated": "2027-01-02 05:00:28 MYT",
   "provider": "Grab Dine Out",
   "partySizes": [
     4,
@@ -14,7 +14,7 @@
   "bookingPage": "https://dineout.grab.com/my/en/restaurants/rembayung-kampung-baru--1-C8JDAVKJG2AXVA",
   "appDeepLink": "grab://open?screen=MERCHANT_DETAILS&merchant_id=1-C8JDAVKJG2AXVA",
   "furthestBookable": "2027-01-12",
-  "bookingWindowDays": 11,
+  "bookingWindowDays": 10,
   "queueActive": false,
   "queueWaitMins": 0,
   "queueMessage": "",
@@ -23,47 +23,6 @@
   "serverErrorMessage": "",
   "serverErrorAt": null,
   "dates": [
-    {
-      "date": "2027-01-01",
-      "day": "Fri",
-      "available": false,
-      "times": [],
-      "dineInParties": [],
-      "takeaway": false,
-      "takeawayTimes": [],
-      "takeawayParties": [],
-      "parties": {
-        "4": {
-          "dineIn": [],
-          "takeaway": [],
-          "note": "This restaurant is no longer taking online reservations for today."
-        },
-        "5": {
-          "dineIn": [],
-          "takeaway": [],
-          "note": "This restaurant is no longer taking online reservations for today."
-        },
-        "6": {
-          "dineIn": [],
-          "takeaway": [],
-          "note": "This restaurant is no longer taking online reservations for today."
-        },
-        "7": {
-          "dineIn": [],
-          "takeaway": [],
-          "note": "This restaurant is no longer taking online reservations for today."
-        },
-        "8": {
-          "dineIn": [],
-          "takeaway": [],
-          "note": "This restaurant is no longer taking online reservations for today."
-        }
-      },
-      "calendarStatus": "full",
-      "note": "This restaurant is no longer taking online reservations for today.",
-      "dineInOpenedAt": null,
-      "takeawayOpenedAt": null
-    },
     {
       "date": "2027-01-02",
       "day": "Sat",
@@ -111,14 +70,22 @@
       "available": false,
       "times": [],
       "dineInParties": [],
-      "takeaway": false,
-      "takeawayTimes": [],
-      "takeawayParties": [],
+      "takeaway": true,
+      "takeawayTimes": [
+        "12:30"
+      ],
+      "takeawayParties": [
+        4,
+        6,
+        8
+      ],
       "parties": {
         "4": {
           "dineIn": [],
-          "takeaway": [],
-          "note": "fully booked"
+          "takeaway": [
+            "12:30"
+          ],
+          "note": ""
         },
         "5": {
           "dineIn": [],
@@ -127,8 +94,10 @@
         },
         "6": {
           "dineIn": [],
-          "takeaway": [],
-          "note": "fully booked"
+          "takeaway": [
+            "12:30"
+          ],
+          "note": ""
         },
         "7": {
           "dineIn": [],
@@ -137,14 +106,16 @@
         },
         "8": {
           "dineIn": [],
-          "takeaway": [],
-          "note": "fully booked"
+          "takeaway": [
+            "12:30"
+          ],
+          "note": ""
         }
       },
       "calendarStatus": "open",
       "note": "fully booked",
       "dineInOpenedAt": null,
-      "takeawayOpenedAt": null
+      "takeawayOpenedAt": "2026-12-21 00:10:23"
     },
     {
       "date": "2027-01-04",
@@ -552,7 +523,6 @@
         "6": {
           "dineIn": [],
           "takeaway": [
-            "12:30",
             "12:45",
             "18:15",
             "18:30",
@@ -568,7 +538,6 @@
         "8": {
           "dineIn": [],
           "takeaway": [
-            "12:30",
             "12:45",
             "18:15",
             "18:30",
@@ -799,6 +768,47 @@
       },
       "calendarStatus": "full",
       "note": "Please contact the restaurant directly",
+      "dineInOpenedAt": null,
+      "takeawayOpenedAt": null
+    },
+    {
+      "date": "2027-01-15",
+      "day": "Fri",
+      "available": false,
+      "times": [],
+      "dineInParties": [],
+      "takeaway": false,
+      "takeawayTimes": [],
+      "takeawayParties": [],
+      "parties": {
+        "4": {
+          "dineIn": [],
+          "takeaway": [],
+          "note": "This restaurant is no longer taking online reservations for today."
+        },
+        "5": {
+          "dineIn": [],
+          "takeaway": [],
+          "note": "This restaurant is no longer taking online reservations for today."
+        },
+        "6": {
+          "dineIn": [],
+          "takeaway": [],
+          "note": "This restaurant is no longer taking online reservations for today."
+        },
+        "7": {
+          "dineIn": [],
+          "takeaway": [],
+          "note": "This restaurant is no longer taking online reservations for today."
+        },
+        "8": {
+          "dineIn": [],
+          "takeaway": [],
+          "note": "This restaurant is no longer taking online reservations for today."
+        }
+      },
+      "calendarStatus": "full",
+      "note": "This restaurant is no longer taking online reservations for today.",
       "dineInOpenedAt": null,
       "takeawayOpenedAt": null
     }
